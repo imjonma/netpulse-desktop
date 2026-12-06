@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetPulse — 网络纯净度与平台风控评估</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- 极简顶部栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot" id="liveDot"></span>
+        <h1>NetPulse</h1>
+        <span class="sub">IP 纯净度 · 共享度 · 平台风控初判</span>
+      </div>
+      <div class="actions">
+        <div class="proxy-inline">
+          <span>指定 IP</span>
+          <input id="customIpInput" type="text" placeholder="当前出口" style="width:110px" />
+          <button id="btnQueryIp" class="btn-mini">检测</button>
+        </div>
+        <div class="proxy-inline">
+          <span>代理端口</span>
+          <input id="proxyPortInput" type="text" placeholder="自动/直连" maxlength="5" />
+          <button id="btnApplyProxy" class="btn-mini">应用</button>
+        </div>
+        <button id="btnToggleKeys" class="btn-mini">风控 Key</button>
+        <span class="poll-note" id="lastUpdateText">实时监测中</span>
+        <button id="btnRefresh" class="btn">立即刷新</button>
+      </div>
+    </header>
+
+    <!-- 常见免费风控 API 平台 + 其他自定义配置面板 -->
+    <div id="keysDrawer" class="risk-config-panel hidden">
+      <div class="risk-panel-head">
+        <div>
+          <strong>常见免费风控 API 平台</strong>
+          <span class="section-hint">粘贴对应平台 Key 后保存即可自动打码并接入多引擎仲裁</span>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="btnToggleCustomRisk" class="btn-mini">其他 (自定义平台与 Key) ▸</button>
+          <button id="btnSaveKeys" class="btn-mini primary">保存并重测</button>
+        </div>
+      </div>
+
+      <div class="preset-risk-grid">
+        <div class="preset-risk-item">
+          <div class="preset-top">
+            <span><strong>AbuseIPDB</strong> <span class="badge good">1000次/天 免费</span></span>
+            <a href="https://www.abuseipdb.com/register" target="_blank" class="preset-link">获取 Key ↗</a>
+          </div>
+          <input id="abuseKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 AbuseIPDB Key（自动打码）" />
+        </div>
+        <div class="preset-risk-item">
+          <div class="preset-top">
+            <span><strong>IPQualityScore</strong> <span class="badge good">5000次/月 免费</span></span>
+            <a href="https://www.ipqualityscore.com/create-account" target="_blank" class="preset-link">获取 Key ↗</a>
+          </div>
+          <input id="ipqsKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 IPQS Private Key（自动打码）" />
+        </div>
+        <div class="preset-risk-item">
+          <div class="preset-top">
+            <span><strong>ProxyCheck.io</strong> <span class="badge good">1000次/天 免费</span></span>
+            <a href="https://proxycheck.io/" target="_blank" class="preset-link">获取 Key ↗</a>
+          </div>
+          <input id="pcKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="可选：粘贴 ProxyCheck Key（自动打码）" />
+        </div>
+      </div>
+
+      <!-- 点击「其他」展开自定义风控平台详情配置 -->
+      <div id="customRiskSection" class="custom-risk-section hidden">
+        <div class="section-hint" style="margin-bottom:6px">自定义第三方风控 API（URL 支持 <code>{ip}</code> 与 <code>{key}</code> 占位符）</div>
+        <div class="custom-risk-form">
+          <input id="crName" type="text" placeholder="平台名称 (如 ipdata)" />
+          <input id="crUrl" type="text" placeholder="URL 模板 (如 https://api.ipdata.co/{ip}?api-key={key})" />
+          <select id="crAuthType">
+            <option value="query">URL 参数 (?key=)</option>
+            <option value="header">HTTP Header</option>
+            <option value="bearer">Bearer Token</option>
+          </select>
+          <input id="crHeaderName" type="text" placeholder="Header 名 (如 X-API-Key)" class="hidden" />
+          <input id="crApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="API Key (自动打码)" />
+          <input id="crRiskField" type="text" placeholder="风险字段 (可选，如 risk)" />
+          <button id="btnAddCustomRisk" class="btn-mini primary">添加平台</button>
+        </div>
+        <div id="customRiskList" class="custom-risk-list"></div>
+      </div>
+    </div>
+
+    <!-- IP 变更红色警告条（仅当 IP 变化时显示） -->
+    <div id="ipChangeBanner" class="ip-alert hidden">
+      <span>🔴 <strong>检测到出口 IP 发生变更：</strong><span id="ipChangeDetail">--</span></span>
+      <button id="btnAckIpChange" class="btn-ack">确认</button>
+    </div>
+
+    <!-- 第一行：三大核心指标（IP位置 / 纯净度 / 共享人数） -->
+    <section class="core-grid">
+      <!-- 1. 实时 IP 与位置 -->
+      <div class="card ip-card">
+        <div class="card-top">
+          <span class="card-title">实时出口 IP 与位置</span>
+          <div style="display:flex;gap:6px">
+            <span id="nativeBadge" class="badge neutral">原生/广播</span>
+            <span id="ipTypeBadge" class="badge neutral">检测中</span>
+          </div>
+        </div>
+        <div class="ip-display">
+          <span class="flag" id="ipFlag">🌐</span>
+          <div>
+            <div class="country-line" id="ipCountryLine">获取中...</div>
+            <div class="ip-addr mono" id="ipAddress">--.--.--.--</div>
+          </div>
+        </div>
+        <div class="ip-meta" id="ipIspLine">ASN / ISP 加载中...</div>
+      </div>
+
+      <!-- 2. 网络纯净度 -->
+      <div class="card metric-card">
+        <div class="card-top">
+          <span class="card-title">网络纯净度</span>
+          <span id="purityBadge" class="badge neutral">评估中</span>
+        </div>
+        <div class="big-metric">
+          <span class="big-num mono" id="purityScore">--</span>
+          <span class="big-unit">/ 100</span>
+        </div>
+        <div class="metric-note" id="purityNote">正在分析机房/代理/一致性特征...</div>
+      </div>
+
+      <!-- 3. 共享人数 -->
+      <div class="card metric-card">
+        <div class="card-top">
+          <span class="card-title">IP 共享人数</span>
+          <span id="sharedBadge" class="badge neutral">评估中</span>
+        </div>
+        <div class="big-metric">
+          <span class="big-grade" id="sharedGrade">--</span>
+        </div>
+        <div class="metric-note" id="sharedNote">小于 10 人为优 · 1000+ 为差</div>
+      </div>
+    </section>
+
+    <!-- 多引擎交叉比对条 -->
+    <section class="engines-strip" id="enginesStrip">
+      <span class="engines-label">多引擎交叉比对：</span>
+      <div id="enginesList" class="engines-list"></div>
+    </section>
+
+    <!-- 第二行：重点平台风险评估 -->
+    <section class="platforms-section">
+      <div class="section-head">
+        <div style="display:flex;align-items:baseline;gap:10px">
+          <h2>重点平台使用风险初判</h2>
+          <span class="section-hint">综合当前 IP 属性、纯净度、共享人数、地区限制与实时连通性评估</span>
+        </div>
+        <button id="btnToggleAddPlat" class="btn-mini">+ 自定义平台</button>
+      </div>
+      <div id="addPlatformDrawer" class="keys-drawer hidden">
+        <input id="platNameInput" type="text" placeholder="平台名称 (如 TikTok / Netflix)" />
+        <input id="platUrlInput" type="text" placeholder="检测 URL (如 https://www.tiktok.com)" />
+        <select id="platProfileSelect">
+          <option value="strict_ai">严格风控 (AI / 地区受限)</option>
+          <option value="strict_social" selected>中度风控 (社交 / 流媒体)</option>
+          <option value="normal">常规连通 (开发 / 工具)</option>
+        </select>
+        <button id="btnAddPlat" class="btn-mini primary">添加</button>
+      </div>
+      <div id="platformsGrid" class="platforms-grid"></div>
+    </section>
+
+    <!-- 第三行：底层泄露极简结论 -->
+    <section class="leak-strip">
+      <div class="leak-pill">
+        <span class="leak-name">DNS 泄露</span>
+        <span id="dnsStatusText" class="leak-val">检测中...</span>
+      </div>
+      <div class="leak-pill">
+        <span class="leak-name">WebRTC 泄露</span>
+        <span id="webrtcStatusText" class="leak-val">检测中...</span>
+      </div>
+    </section>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>

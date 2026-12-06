@@ -1,0 +1,16 @@
+# macOS build artifacts
+NetPulse.app/
+dist/
+macos/icon_1024.png
+macos/AppIcon.iconset/
+macos/AppIcon.icns
+
+# Local secrets & user config
+.netpulse-config.json
+.env
+.env.*
+
+# Node / OS files
+node_modules/
+.DS_Store
+*.log

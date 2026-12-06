@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetPulse Popover</title>
+  <style>
+    :root {
+      --bg: #111622;
+      --card: #192132;
+      --border: #27324a;
+      --text: #eef3fb;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 12px;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: "SF Mono", Menlo, monospace; }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .icon-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .icon-btn.primary {
+      background: var(--accent);
+      color: #06131f;
+      border-color: transparent;
+    }
+
+    .alert-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      margin-bottom: 10px;
+    }
+    .alert-bar.hidden { display: none; }
+    .alert-btn {
+      background: var(--red);
+      color: #fff;
+      border: none;
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .grid-2x2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .kpi-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .kpi-val {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .section-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+      margin-bottom: 10px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .plat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 0;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
+      font-size: 12px;
+    }
+    .plat-row:last-child { border-bottom: none; }
+    .plat-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .badge.good { background: rgba(34, 197, 94, 0.14); color: #4ade80; }
+    .badge.warn { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
+    .badge.bad  { background: rgba(239, 68, 68, 0.14); color: #f87171; }
+
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .autostart-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .quit-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .quit-btn:hover { color: var(--red); }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <span class="dot" id="dot"></span>
+      <span>NetPulse</span>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="btnRefresh">刷新</button>
+      <button class="icon-btn primary" id="btnOpenMain">进入详情 ↗</button>
+    </div>
+  </div>
+
+  <div id="alertBar" class="alert-bar hidden">
+    <span>🔴 IP 变更：<span id="alertText">--</span></span>
+    <button class="alert-btn" id="btnClearAlert">清除</button>
+  </div>
+
+  <div class="grid-2x2">
+    <div class="kpi">
+      <div class="kpi-label">出口 IP 与地区</div>
+      <div class="kpi-val" id="kpiCountry">🌐 获取中...</div>
+      <div class="kpi-sub mono" id="kpiIp">--.--.--.--</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Google 延迟</div>
+      <div class="kpi-val mono" id="kpiLatency">-- ms</div>
+      <div class="kpi-sub" id="kpiIpType">属性检测中</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">网络纯净度</div>
+      <div class="kpi-val mono" id="kpiPurity">-- / 100</div>
+      <div class="kpi-sub" id="kpiPuritySub">评估中...</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">共享人数</div>
+      <div class="kpi-val" id="kpiShared">--</div>
+      <div class="kpi-sub">&lt;10 优 · 1000+ 差</div>
+    </div>
+  </div>
+
+  <div class="section-box">
+    <div class="section-title">重点平台风险初判</div>
+    <div id="platList"></div>
+  </div>
+
+  <div class="footer">
+    <label class="autostart-label">
+      <input type="checkbox" id="chkAutostart" />
+      <span>开机自动启动</span>
+    </label>
+    <button class="quit-btn" id="btnQuit">退出 NetPulse</button>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const aiRestricted = new Set(['CN', 'HK', 'MO', 'RU', 'BY', 'IR', 'KP', 'SY']);
+
+    function postNative(action, payload = {}) {
+      if (window.webkit?.messageHandlers?.netpulse) {
+        window.webkit.messageHandlers.netpulse.postMessage({ action, ...payload });
+      }
+    }
+
+    window.setNativeAlert = function (hasAlert, prevIp, curIp) {
+      const bar = $('alertBar');
+      if (hasAlert) {
+        $('alertText').textContent = `${prevIp || '-'} → ${curIp || '-'}`;
+        bar.classList.remove('hidden');
+      } else {
+        bar.classList.add('hidden');
+      }
+    };
+
+    function evalRisk(p, ipData) {
+      if (!p.ok) return { cls: 'bad', text: '不可达' };
+      const cc = (ipData?.countryCode || '').toUpperCase();
+      const isHosting = Boolean(ipData?.flags?.isHosting);
+      const isProxy = Boolean(ipData?.flags?.isProxy);
+      const purity = ipData?.purityScore ?? 50;
+      const shared = ipData?.sharedUsers ?? 100;
+
+      const profile = p.riskProfile || (
+        p.id === 'chatgpt' || p.id === 'claude' ? 'strict_ai' :
+        p.id === 'x' ? 'strict_social' :
+        p.id === 'google' ? 'google' : 'normal'
+      );
+
+      if (profile === 'strict_ai') {
+        if (aiRestricted.has(cc) || isProxy || shared >= 1000 || purity < 55) return { cls: 'bad', text: '高风险' };
+        if (isHosting || shared >= 10) return { cls: 'warn', text: '中风险' };
+        return { cls: 'good', text: '低风险' };
+      }
+      if (profile === 'strict_social') {
+        if (isProxy || shared >= 1000 || purity < 50) return { cls: 'bad', text: '高风险' };
+        if (isHosting || shared >= 10) return { cls: 'warn', text: '中风险' };
+        return { cls: 'good', text: '低风险' };
+      }
+      if (profile === 'google') {
+        if (shared >= 1000 || purity < 50 || p.latency > 800) return { cls: 'warn', text: '中风险' };
+        return { cls: 'good', text: '低风险' };
+      }
+      return p.latency > 1200 ? { cls: 'warn', text: '延迟高' } : { cls: 'good', text: '低风险' };
+    }
+
+    async function refreshPopover() {
+      $('dot').style.background = 'var(--amber)';
+      try {
+        const [ipRes, sbRes, connRes, autoRes] = await Promise.all([
+          fetch('/api/ip').then((r) => r.json()),
+          fetch('/api/statusbar').then((r) => r.json()),
+          fetch('/api/connectivity').then((r) => r.json()),
+          fetch('/api/autostart').then((r) => r.json())
+        ]);
+
+        $('kpiCountry').textContent = `${ipRes.flag || '🌐'} ${ipRes.countryZh || ipRes.country || '未知'}`;
+        $('kpiIp').textContent = ipRes.primaryIp || '离线';
+
+        $('kpiLatency').textContent = sbRes.googleOk ? `${sbRes.googleLatencyMs} ms` : '超时';
+        $('kpiLatency').style.color = !sbRes.googleOk ? 'var(--red)' : sbRes.googleLatencyMs < 400 ? 'var(--green)' : 'var(--amber)';
+        $('kpiIpType').textContent = [ipRes.nativeStatus, ipRes.ipType].filter((x) => x && x !== '未知').join(' · ') || '-';
+
+        const score = ipRes.purityScore ?? 0;
+        $('kpiPurity').textContent = `${score} / 100`;
+        $('kpiPurity').style.color = score >= 75 ? 'var(--green)' : score >= 55 ? 'var(--amber)' : 'var(--red)';
+        $('kpiPuritySub').textContent = ipRes.riskFactors?.[0] || '纯净无异常';
+
+        $('kpiShared').textContent = ipRes.sharedDisplay || '-';
+        $('kpiShared').style.color = ipRes.sharedGrade === '优' ? 'var(--green)' : ipRes.sharedGrade === '差' ? 'var(--red)' : 'var(--amber)';
+
+        $('platList').innerHTML = (connRes.results || []).map((p) => {
+          const r = evalRisk(p, ipRes);
+          return `
+            <div class="plat-row">
+              <span>${p.name}</span>
+              <span class="plat-right">
+                <span class="mono" style="color:var(--muted)">${p.ok ? p.latency + 'ms' : '超时'}</span>
+                <span class="badge ${r.cls}">${r.text}</span>
+              </span>
+            </div>
+          `;
+        }).join('');
+
+        $('chkAutostart').checked = Boolean(autoRes.enabled);
+      } catch {
+        // ignore transient error
+      }
+      $('dot').style.background = 'var(--green)';
+    }
+
+    $('btnRefresh').addEventListener('click', refreshPopover);
+    $('btnOpenMain').addEventListener('click', () => postNative('openMain'));
+    $('btnClearAlert').addEventListener('click', () => {
+      postNative('clearAlert');
+      $('alertBar').classList.add('hidden');
+    });
+    $('btnQuit').addEventListener('click', () => postNative('quit'));
+    $('chkAutostart').addEventListener('change', async (e) => {
+      await fetch(`/api/autostart?enable=${e.target.checked}`, { method: 'POST' });
+    });
+
+    window.refreshPopover = refreshPopover;
+    refreshPopover();
+  </script>
+</body>
+</html>

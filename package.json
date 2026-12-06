@@ -1,0 +1,24 @@
+{
+  "name": "netpulse-desktop",
+  "version": "1.0.0",
+  "description": "macOS native WKWebView + zero-dependency Node.js desktop tool for real-time IP purity, multi-engine risk consensus, DNS/WebRTC leak detection, and platform availability.",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "build:mac": "bash build_app.sh",
+    "check": "node --check server.mjs && node --check public/app.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "network-monitor",
+    "ip-check",
+    "dns-leak",
+    "webrtc-leak",
+    "macos",
+    "wkwebview"
+  ],
+  "license": "MIT"
+}

@@ -120,16 +120,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     private func setupStatusBarAndPopover() {
-        statusItem = NSStatusBar.system.statusItem(withLength: 96)
+        statusItem = NSStatusBar.system.statusItem(withLength: 110)
         if let button = statusItem.button {
             button.title = ""
             button.action = #selector(togglePopover(_:))
             button.target = self
 
-            let container = PassThroughView(frame: NSRect(x: 0, y: 0, width: 96, height: 22))
+            let container = PassThroughView(frame: NSRect(x: 0, y: 0, width: 110, height: 22))
 
             flagLabel = NSTextField(labelWithString: "🌐")
-            flagLabel.frame = NSRect(x: 3, y: 2, width: 18, height: 18)
+            flagLabel.frame = NSRect(x: 2, y: 2, width: 22, height: 18)
             flagLabel.font = NSFont.systemFont(ofSize: 13)
             flagLabel.alignment = .center
             container.addSubview(flagLabel)
@@ -137,20 +137,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             let monoFont = NSFont.monospacedSystemFont(ofSize: 9, weight: .medium)
 
             upLabel = NSTextField(labelWithString: "↑   0B/s")
-            upLabel.frame = NSRect(x: 21, y: 11, width: 58, height: 10)
+            upLabel.frame = NSRect(x: 24, y: 11, width: 62, height: 11)
             upLabel.font = monoFont
             upLabel.alignment = .right
             container.addSubview(upLabel)
 
             downLabel = NSTextField(labelWithString: "↓   0B/s")
-            downLabel.frame = NSRect(x: 21, y: 1, width: 58, height: 10)
+            downLabel.frame = NSRect(x: 24, y: 0, width: 62, height: 11)
             downLabel.font = monoFont
             downLabel.alignment = .right
             container.addSubview(downLabel)
 
             shareLabel = NSTextField(labelWithString: "🟢")
-            shareLabel.frame = NSRect(x: 81, y: 4, width: 13, height: 14)
-            shareLabel.font = NSFont.systemFont(ofSize: 9.5)
+            shareLabel.frame = NSRect(x: 88, y: 3, width: 20, height: 16)
+            shareLabel.font = NSFont.systemFont(ofSize: 11)
             shareLabel.alignment = .center
             container.addSubview(shareLabel)
 

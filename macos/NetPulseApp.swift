@@ -1,10 +1,18 @@
 import Cocoa
 import WebKit
 
+final class PassThroughView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     var window: NSWindow!
     var webView: WKWebView!
     var statusItem: NSStatusItem!
+    var flagLabel: NSTextField!
+    var upLabel: NSTextField!
+    var downLabel: NSTextField!
+    var shareLabel: NSTextField!
     var popover: NSPopover!
     var popoverWebView: WKWebView!
     var backendProcess: Process?
@@ -112,10 +120,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     private func setupStatusBarAndPopover() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.title = "🌐 ↓0K/s ↑0K/s 🟢"
-        statusItem.button?.action = #selector(togglePopover(_:))
-        statusItem.button?.target = self
+        statusItem = NSStatusBar.system.statusItem(withLength: 96)
+        if let button = statusItem.button {
+            button.title = ""
+            button.action = #selector(togglePopover(_:))
+            button.target = self
+
+            let container = PassThroughView(frame: NSRect(x: 0, y: 0, width: 96, height: 22))
+
+            flagLabel = NSTextField(labelWithString: "🌐")
+            flagLabel.frame = NSRect(x: 3, y: 2, width: 18, height: 18)
+            flagLabel.font = NSFont.systemFont(ofSize: 13)
+            flagLabel.alignment = .center
+            container.addSubview(flagLabel)
+
+            let monoFont = NSFont.monospacedSystemFont(ofSize: 9, weight: .medium)
+
+            upLabel = NSTextField(labelWithString: "↑   0B/s")
+            upLabel.frame = NSRect(x: 21, y: 11, width: 58, height: 10)
+            upLabel.font = monoFont
+            upLabel.alignment = .right
+            container.addSubview(upLabel)
+
+            downLabel = NSTextField(labelWithString: "↓   0B/s")
+            downLabel.frame = NSRect(x: 21, y: 1, width: 58, height: 10)
+            downLabel.font = monoFont
+            downLabel.alignment = .right
+            container.addSubview(downLabel)
+
+            shareLabel = NSTextField(labelWithString: "🟢")
+            shareLabel.frame = NSRect(x: 81, y: 4, width: 13, height: 14)
+            shareLabel.font = NSFont.systemFont(ofSize: 9.5)
+            shareLabel.alignment = .center
+            container.addSubview(shareLabel)
+
+            button.addSubview(container)
+        }
 
         let popConfig = WKWebViewConfiguration()
         popConfig.userContentController.add(self, name: "netpulse")
@@ -270,48 +310,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }.resume()
     }
 
-    private func formatCompactSpeed(_ bps: Double) -> String {
+    private func formatFixed4Speed(_ bps: Double) -> String {
         if bps < 1024 {
-            return "\(Int(bps))B/s"
+            return String(format: "%4dB/s", max(0, Int(bps)))
         }
         let kbps = bps / 1024.0
+        if kbps < 100 {
+            return String(format: "%4.1fK/s", kbps)
+        }
         if kbps < 1024 {
-            return kbps >= 100 ? "\(Int(kbps))K/s" : String(format: "%.0fK/s", kbps)
+            return String(format: "%4dK/s", Int(kbps))
         }
         let mbps = kbps / 1024.0
-        return String(format: "%.1fM/s", mbps)
+        if mbps < 10 {
+            return String(format: "%4.2fM/s", mbps)
+        }
+        if mbps < 100 {
+            return String(format: "%4.1fM/s", mbps)
+        }
+        if mbps < 1024 {
+            return String(format: "%4dM/s", Int(mbps))
+        }
+        let gbps = mbps / 1024.0
+        return String(format: "%4.1fG/s", gbps)
     }
 
     private func renderStatusBarTitle() {
-        let speedStr = "↓\(formatCompactSpeed(currentRxBps)) ↑\(formatCompactSpeed(currentTxBps))"
-        let attr = NSMutableAttributedString(
-            string: "\(currentFlag) ",
-            attributes: [.font: NSFont.systemFont(ofSize: 13)]
-        )
+        flagLabel?.stringValue = currentFlag
+        upLabel?.stringValue = "↑\(formatFixed4Speed(currentTxBps))"
+        downLabel?.stringValue = "↓\(formatFixed4Speed(currentRxBps))"
+        shareLabel?.stringValue = ipChangedAlert ? "🔴" : currentShareIcon
 
-        if ipChangedAlert {
-            attr.append(NSAttributedString(
-                string: "🔴\(speedStr)",
-                attributes: [
-                    .foregroundColor: NSColor.systemRed,
-                    .font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .bold)
-                ]
-            ))
-        } else {
-            attr.append(NSAttributedString(
-                string: speedStr,
-                attributes: [
-                    .foregroundColor: NSColor.labelColor,
-                    .font: NSFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .medium)
-                ]
-            ))
-        }
-
-        attr.append(NSAttributedString(
-            string: " \(currentShareIcon)",
-            attributes: [.font: NSFont.systemFont(ofSize: 10)]
-        ))
-        statusItem.button?.attributedTitle = attr
+        let textColor: NSColor = ipChangedAlert ? .systemRed : .labelColor
+        let font = NSFont.monospacedSystemFont(ofSize: 9, weight: ipChangedAlert ? .bold : .medium)
+        upLabel?.textColor = textColor
+        downLabel?.textColor = textColor
+        upLabel?.font = font
+        downLabel?.font = font
     }
 
     private func refreshStatusBarSpeed() {

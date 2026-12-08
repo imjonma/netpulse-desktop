@@ -832,8 +832,11 @@ async function getStatusBarSummary() {
     liveIp = ipify.ok ? ipify.data?.ip || '' : '';
   }
 
-  if (liveIp && (!statusIpCache || statusIpCache.ip !== liveIp || Date.now() - statusIpCache.ts > 60000)) {
-    const overview = await getIpOverview();
+  if (!liveIp) {
+    statusIpCache = null;
+  } else if (!statusIpCache || statusIpCache.ip !== liveIp || Date.now() - statusIpCache.ts > 60000) {
+    const ipSwitched = Boolean(statusIpCache && statusIpCache.ip !== liveIp);
+    const overview = await getIpOverview(ipSwitched);
     const resolvedCode = overview.countryCode || traceLoc;
     statusIpCache = {
       ts: Date.now(),
@@ -844,17 +847,6 @@ async function getStatusBarSummary() {
       sharedUsers: overview.sharedUsers,
       sharedGrade: overview.sharedGrade,
       sharedDisplay: overview.sharedDisplay
-    };
-  } else if (!statusIpCache && traceLoc) {
-    statusIpCache = {
-      ts: Date.now(),
-      ip: liveIp || '离线',
-      countryCode: traceLoc,
-      countryZh: countryCodeToZh(traceLoc, '未知'),
-      flag: countryCodeToFlag(traceLoc),
-      sharedUsers: 5,
-      sharedGrade: '优',
-      sharedDisplay: '优(<10)'
     };
   }
 

@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     var lastKnownIp: String?
     var previousIp: String?
     var ipChangedAlert = false
+    var ipChangedAt: Date?
     var currentFlag = "🌐"
     var currentShareIcon = "🟢"
     var currentRxBps: Double = 0
@@ -38,12 +39,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
         waitForBackendAndLoad(attempts: 30)
 
-        speedTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+        let sTimer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
             self?.refreshStatusBarSpeed()
         }
-        pingTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
+        RunLoop.main.add(sTimer, forMode: .common)
+        speedTimer = sTimer
+
+        let pTimer = Timer(timeInterval: 3.0, repeats: true) { [weak self] _ in
             self?.refreshStatusBarSummary()
         }
+        RunLoop.main.add(pTimer, forMode: .common)
+        pingTimer = pTimer
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -336,10 +342,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     private func renderStatusBarTitle() {
+        if ipChangedAlert, let changedAt = ipChangedAt, Date().timeIntervalSince(changedAt) >= 12.0 {
+            ipChangedAlert = false
+            ipChangedAt = nil
+        }
+
         flagLabel?.stringValue = currentFlag
         upLabel?.stringValue = "↑\(formatFixed4Speed(currentTxBps))"
         downLabel?.stringValue = "↓\(formatFixed4Speed(currentRxBps))"
-        shareLabel?.stringValue = ipChangedAlert ? "🔴" : currentShareIcon
+        shareLabel?.stringValue = currentShareIcon
 
         let textColor: NSColor = ipChangedAlert ? .systemRed : .labelColor
         let font = NSFont.monospacedSystemFont(ofSize: 9, weight: ipChangedAlert ? .bold : .medium)
@@ -351,7 +362,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func refreshStatusBarSpeed() {
         guard let url = URL(string: "http://127.0.0.1:\(port)/api/local") else { return }
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2.0)
+        req.httpMethod = "GET"
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
             guard let self = self,
                   let data = data,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -370,7 +383,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     private func refreshStatusBarSummary() {
         guard let url = URL(string: "http://127.0.0.1:\(port)/api/statusbar") else { return }
-        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4.0)
+        req.httpMethod = "GET"
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
             guard let self = self,
                   let data = data,
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
@@ -380,17 +395,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
             let sharedGrade = (json["sharedGrade"] as? String) ?? "优"
 
             DispatchQueue.main.async {
+                var didChange = false
                 if ip != "离线" && ip != "未知" {
                     if let prev = self.lastKnownIp, prev != ip {
                         self.previousIp = prev
                         self.ipChangedAlert = true
+                        self.ipChangedAt = Date()
+                        didChange = true
                     }
                     self.lastKnownIp = ip
                 }
 
                 self.currentFlag = flag
-                self.currentShareIcon = sharedGrade == "优" ? "🟢" : sharedGrade == "差" ? "🔴" : "🟡"
+                self.currentShareIcon = ip == "离线" ? "⚪" : (sharedGrade == "优" ? "🟢" : sharedGrade == "差" ? "🔴" : "🟡")
                 self.renderStatusBarTitle()
+
+                if didChange && self.popover.isShown {
+                    let prev = self.previousIp ?? ""
+                    self.popoverWebView.evaluateJavaScript("window.refreshPopover && window.refreshPopover(); window.setNativeAlert && window.setNativeAlert(true, '\(prev)', '\(ip)');", completionHandler: nil)
+                }
             }
         }.resume()
     }

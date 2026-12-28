@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetPulse — macOS 实时网络脉搏与 IP 风控哨兵</title>
+  <meta name="description" content="轻量级 macOS 菜单栏实时网络监测与平台风控评估工具：5 维交叉仲裁、原生/广播识别、DNS/WebRTC 泄露检测、等宽实时网速与 IP 变更红色警报。" />
+  <link rel="stylesheet" href="./landing.css" />
+</head>
+<body>
+  <!-- 全屏网络波动与节点脉冲 Canvas -->
+  <canvas id="pulseCanvas"></canvas>
+
+  <!-- 顶部导航 -->
+  <nav class="nav">
+    <div class="nav-inner">
+      <a href="#" class="nav-brand">
+        <span class="pulse-dot" id="navDot"></span>
+        <span>NetPulse</span>
+        <span class="ver-tag">v1.0 · macOS</span>
+      </a>
+      <div class="nav-links">
+        <a href="#preview">交互演示</a>
+        <a href="#features">核心能力</a>
+        <a href="#download">下载安装</a>
+        <a href="https://github.com/imjonma/netpulse-desktop" target="_blank" rel="noreferrer" class="nav-gh">GitHub ↗</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero 首屏 -->
+  <header class="hero">
+    <div class="hero-badge">
+      <span class="badge-live">●</span>
+      <span>驻留 macOS 顶部菜单栏 · 零外部依赖 · 开源免费</span>
+    </div>
+    <h1>
+      感知每一次<span class="gradient-text" id="heroAccent">网络脉搏</span><br />
+      一眼识破出口 IP 风控
+    </h1>
+    <p class="hero-desc">
+      集 <strong>5 维交叉风控仲裁</strong>、<strong>原生/广播 IP 识别</strong>、<strong>DNS/WebRTC 泄露检测</strong> 与
+      <strong>防抖动双行实时网速</strong> 于一体。静默驻留顶部栏，不占程序坞，出口 IP 异动秒级标红预警。
+    </p>
+
+    <div class="hero-cta">
+      <a href="#download" class="btn-primary">
+        <span>立即下载 / 构建 macOS 版</span>
+        <span class="arrow">↓</span>
+      </a>
+      <a href="https://github.com/imjonma/netpulse-desktop" target="_blank" rel="noreferrer" class="btn-ghost">
+        查看 GitHub 源码 ↗
+      </a>
+    </div>
+
+    <!-- 网络波动交互控制器 -->
+    <div class="sim-bar">
+      <span class="sim-label">体验网络波动交互：</span>
+      <div class="sim-pills">
+        <button class="sim-btn active" data-mode="clean">🟢 住宅纯净 (&lt;10)</button>
+        <button class="sim-btn" data-mode="jitter">🟡 机房波动 (10~500)</button>
+        <button class="sim-btn" data-mode="alert">🔴 IP 突发变更警报</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 实时交互式桌面演示区 -->
+  <section id="preview" class="preview-section">
+    <div class="mac-stage">
+      <!-- 模拟 macOS 顶部菜单栏 -->
+      <div class="mac-menubar">
+        <div class="mb-left">
+          <span></span>
+          <strong>NetPulse</strong>
+          <span class="mb-muted">仅驻留顶部栏 · 不占 Dock</span>
+        </div>
+        <div class="mb-right">
+          <div class="mb-widget" id="mbWidget" title="点击收起/展开小窗">
+            <span class="mb-flag" id="mbFlag">🇺🇸</span>
+            <div class="mb-speeds mono" id="mbSpeeds">
+              <div id="mbUp">↑ 12.4K/s</div>
+              <div id="mbDown">↓128.6K/s</div>
+            </div>
+            <span class="mb-share" id="mbShare">🟢</span>
+          </div>
+          <span class="mb-clock" id="mbClock">23:36</span>
+        </div>
+      </div>
+
+      <!-- 桌面舞台内容：左侧实时波形示波器 + 右侧模拟 Popover 小窗 -->
+      <div class="stage-body">
+        <div class="oscilloscope-card">
+          <div class="osc-head">
+            <div>
+              <div class="osc-title">实时网络波动示波器</div>
+              <div class="osc-sub" id="oscStateText">当前状态：住宅低共享出口 · 波形平稳</div>
+            </div>
+            <span class="osc-badge good" id="oscBadge">优 (&lt;10)</span>
+          </div>
+          <canvas id="waveCanvas" width="520" height="170"></canvas>
+          <div class="osc-engines" id="oscEngines"></div>
+        </div>
+
+        <!-- 模拟 NetPulse 下拉 Popover -->
+        <div class="popover-mock" id="popoverMock">
+          <div class="pm-head">
+            <span class="pm-brand"><span class="pm-dot" id="pmDot"></span> NetPulse</span>
+            <span class="pm-btn">进入详情 ↗</span>
+          </div>
+          <div class="pm-alert hidden" id="pmAlert">
+            🔴 IP 变更：154.9.239.185 → 45.77.108.22
+          </div>
+          <div class="pm-grid">
+            <div class="pm-kpi">
+              <span>出口 IP 与地区</span>
+              <strong id="pmCountry">🇺🇸 美国</strong>
+              <small class="mono" id="pmIp">154.9.239.185</small>
+            </div>
+            <div class="pm-kpi">
+              <span>Google 延迟</span>
+              <strong class="mono" id="pmLat" style="color:#4ade80">142 ms</strong>
+              <small id="pmType">原生 IP · 商宽 ISP</small>
+            </div>
+            <div class="pm-kpi">
+              <span>网络纯净度</span>
+              <strong class="mono" id="pmPurity" style="color:#4ade80">90 / 100</strong>
+              <small id="pmPurityNote">5/6 引擎干净</small>
+            </div>
+            <div class="pm-kpi">
+              <span>共享人数</span>
+              <strong id="pmShared" style="color:#4ade80">优(&lt;10)</strong>
+              <small>&lt;10 优 · 1000+ 差</small>
+            </div>
+          </div>
+          <div class="pm-plats" id="pmPlats"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 核心能力 Bento Grid -->
+  <section id="features" class="features-section">
+    <div class="sec-head">
+      <h2>为真实网络环境而生的四大核心设计</h2>
+      <p>告别单源误杀与网页反复切换，把专业风控哨兵放进系统菜单栏</p>
+    </div>
+    <div class="bento-grid">
+      <div class="bento-card">
+        <div class="bento-icon">🛡️</div>
+        <h3>5 维交叉仲裁引擎</h3>
+        <p>聚合 <code>ipleak.net</code>（原生/广播）、<code>ip-api</code>、<code>proxycheck</code>、<code>DNSBL</code> 黑名单与 <code>PTR/ASN</code>，多数决投票消除单一引擎误杀。</p>
+      </div>
+      <div class="bento-card">
+        <div class="bento-icon">🔑</div>
+        <h3>商业风控 Key 扩展</h3>
+        <p>内置 <strong>AbuseIPDB</strong>、<strong>IPQualityScore</strong> 等常见免费平台，支持点击「其他」接入任意自定义 API，全程自动打码保存。</p>
+      </div>
+      <div class="bento-card">
+        <div class="bento-icon">⚡</div>
+        <h3>0px 抖动等宽双行网速</h3>
+        <p>顶部栏锁定固定宽度与全等宽字体，<code>↑</code> 上行与 <code>↓</code> 下行最多 4 位数右对齐占位，网速剧烈波动也纹丝不动。</p>
+      </div>
+      <div class="bento-card">
+        <div class="bento-icon">🚨</div>
+        <h3>IP 异动秒级标红预警</h3>
+        <p>每 3 秒无缓存监测出口 IP，一旦发生跳变立刻将顶部栏网速标红告警（12 秒后自动恢复），同时支持自定义检测平台与指定 IP。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 下载与构建区 -->
+  <section id="download" class="download-section">
+    <div class="dl-card">
+      <div class="dl-left">
+        <h2>下载或源码一键构建 NetPulse</h2>
+        <p>支持 macOS 13+（Apple Silicon &amp; Intel），纯原生 Swift + 零依赖 Node.js，安装包轻量无臃肿。</p>
+        <div class="dl-actions">
+          <a href="https://github.com/imjonma/netpulse-desktop/releases" target="_blank" rel="noreferrer" class="btn-primary">
+            前往 GitHub Releases 下载 ↗
+          </a>
+          <a href="https://github.com/imjonma/netpulse-desktop" target="_blank" rel="noreferrer" class="btn-ghost">
+            Star 开源仓库 ★
+          </a>
+        </div>
+      </div>
+      <div class="dl-right">
+        <div class="cmd-box">
+          <div class="cmd-head">
+            <span>终端一行命令源码打包（macOS）</span>
+            <button id="btnCopyCmd" class="copy-btn">复制命令</button>
+          </div>
+          <pre class="mono" id="cmdText">git clone https://github.com/imjonma/netpulse-desktop.git &amp;&amp; cd netpulse-desktop &amp;&amp; npm run build:mac &amp;&amp; cp -R NetPulse.app ~/Desktop/ &amp;&amp; open ~/Desktop/NetPulse.app</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>NetPulse Desktop · MIT Open Source</span>
+    <span><a href="https://github.com/imjonma/netpulse-desktop" target="_blank" rel="noreferrer">github.com/imjonma/netpulse-desktop</a></span>
+  </footer>
+
+  <script src="./landing.js"></script>
+</body>
+</html>
